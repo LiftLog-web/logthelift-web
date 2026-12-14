@@ -558,6 +558,12 @@ export const EXERCISES: Exercise[] = [
 export const getExercisesByMuscleGroup = (group: string): Exercise[] =>
   EXERCISES.filter((e) => e.muscleGroup === group);
 
+export const MUSCLE_GROUP_CATEGORIES: { label: string; groups: string[] }[] = [
+  { label: 'Upper Body', groups: ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Core'] },
+  { label: 'Lower Body', groups: ['Quadriceps', 'Hamstrings', 'Glutes', 'Calves', 'Adductors', 'Hip Flexors', 'Ankle & Foot'] },
+  { label: 'Activities', groups: ['Cardio', 'Pilates', 'Yoga', 'Plyometrics', 'Balance', 'Isometrics', 'Rotator Cuff', 'Lumbar', 'Cervical', 'Desk & Office', 'Seated & Chair-Based'] },
+];
+
 export const MUSCLE_GROUP_COLORS: Record<string, string> = {
   Chest:       '#FF6B6B',
   Back:        '#4ECDC4',

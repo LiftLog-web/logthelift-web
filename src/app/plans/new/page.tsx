@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabase } from '@/lib/supabase';
 import { checkPractitionerAccess } from '@/lib/checkPractitionerAccess';
 import { useNavGuard } from '@/lib/NavGuardContext';
-import { EXERCISES, MUSCLE_GROUPS, Exercise } from '@/data/exercises';
+import { EXERCISES, MUSCLE_GROUPS, Exercise, MUSCLE_GROUP_CATEGORIES, MUSCLE_GROUP_COLORS } from '@/data/exercises';
 import { Sk, SkPage, SkSubHeader } from '@/components/Skeleton';
 import { ClipboardList } from 'lucide-react';
 
@@ -112,10 +112,14 @@ function NewPlanInner() {
   const [videoSaved,       setVideoSaved]       = useState(false);
   const [sidebarOpen,      setSidebarOpen]      = useState(true);
   const [muscleDropdownOpen, setMuscleDropdownOpen] = useState(false);
-  const [showNewCustom,    setShowNewCustom]    = useState(false);
-  const [newCustomName,    setNewCustomName]    = useState('');
-  const [newCustomMuscle,  setNewCustomMuscle]  = useState('');
-  const [newCustomType,    setNewCustomType]    = useState<'weighted' | 'duration' | 'cardio'>('weighted');
+  const [showNewCustom,        setShowNewCustom]        = useState(false);
+  const [newCustomName,        setNewCustomName]        = useState('');
+  const [newCustomMuscle,      setNewCustomMuscle]      = useState('');
+  const [newCustomSecondary,   setNewCustomSecondary]   = useState<string[]>([]);
+  const [newCustomEquipment,   setNewCustomEquipment]   = useState('Bodyweight');
+  const [newCustomType,        setNewCustomType]        = useState<'weighted' | 'duration' | 'cardio'>('weighted');
+  const [newCustomMuscleSearch, setNewCustomMuscleSearch] = useState('');
+  const [newCustomCategory,    setNewCustomCategory]    = useState('Upper Body');
   const [customExercises,  setCustomExercises]  = useState<Exercise[]>([]);
   const muscleDropdownRef = useRef<HTMLDivElement>(null);
   const [collapsedExercises, setCollapsedExercises] = useState<Set<string>>(new Set());
@@ -421,18 +425,22 @@ function NewPlanInner() {
     const { data: inserted } = await getSupabase().from('custom_exercises').insert({
       name: newCustomName.trim(),
       muscle_group: newCustomMuscle || 'Other',
-      equipment: 'Custom',
+      equipment: newCustomEquipment,
       type: newCustomType,
       creator_id: practId,
     }).select('id').single();
     const exId = inserted?.id ? `custom_${inserted.id}` : `custom_${Date.now()}`;
-    const ex: Exercise = { id: exId, name: newCustomName.trim(), muscleGroup: newCustomMuscle || 'Other', equipment: 'Custom', type: newCustomType };
+    const ex: Exercise = { id: exId, name: newCustomName.trim(), muscleGroup: newCustomMuscle || 'Other', equipment: newCustomEquipment, type: newCustomType };
     setCustomExercises(prev => [ex, ...prev]);
     addExercise(ex);
     setShowNewCustom(false);
     setNewCustomName('');
     setNewCustomMuscle('');
+    setNewCustomSecondary([]);
+    setNewCustomEquipment('Bodyweight');
     setNewCustomType('weighted');
+    setNewCustomMuscleSearch('');
+    setNewCustomCategory('Upper Body');
   };
 
   const filteredExercises = [...customExercises, ...EXERCISES].filter(ex => {
@@ -1659,7 +1667,7 @@ function NewPlanInner() {
       {/* Create custom exercise modal */}
       {showNewCustom && (
         <div onClick={() => setShowNewCustom(false)} onKeyDown={e => { if (e.key === 'Escape') setShowNewCustom(false); }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--modal-bg)', border: '1px solid var(--border)', borderRadius: 16, padding: 28, width: 360, maxWidth: '90vw' }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--modal-bg)', border: '1px solid var(--border)', borderRadius: 16, padding: 28, width: 420, maxWidth: '90vw', maxHeight: '85vh', overflowY: 'auto' }}>
             <h3 style={{ color: 'var(--text)', fontWeight: 700, fontSize: 18, margin: '0 0 20px 0' }}>Create Custom Exercise</h3>
 
             <label style={{ display: 'block', color: 'var(--text-muted)', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Exercise Name</label>
@@ -1671,21 +1679,75 @@ function NewPlanInner() {
               style={{ width: '100%', background: 'var(--input-bg)', border: '1px solid var(--border)', borderRadius: 8, padding: '8px 12px', color: 'var(--text)', fontSize: 14, outline: 'none', boxSizing: 'border-box', marginBottom: 16 }}
             />
 
-            <label style={{ display: 'block', color: 'var(--text-muted)', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Muscle Group</label>
-            <div style={{ marginBottom: 16 }}>
-              {[
-                { label: 'Upper Body', color: '#60A5FA', members: ['Chest','Back','Shoulders','Biceps','Triceps','Forearms'] },
-                { label: 'Lower Body', color: '#4ADE80', members: ['Quadriceps','Hamstrings','Glutes','Calves','Adductors','Hip Flexors','Core'] },
-                { label: 'Activities', color: '#FB923C', members: ['Cardio','Pilates','Yoga','Plyometrics','Balance','Isometrics','Rotator Cuff','Ankle & Foot','Lumbar','Cervical'] },
-              ].map(sec => (
-                <div key={sec.label} style={{ marginBottom: 10 }}>
-                  <span style={{ fontSize: 10, fontWeight: 700, color: sec.color, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: 5, borderLeft: `3px solid ${sec.color}`, paddingLeft: 7 }}>{sec.label}</span>
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                    {sec.members.map(mg => (
-                      <button key={mg} onClick={() => setNewCustomMuscle(mg)} style={{ padding: '4px 10px', borderRadius: 16, fontSize: 11, fontWeight: 600, border: 'none', cursor: 'pointer', background: newCustomMuscle === mg ? TEAL : 'var(--input-bg)', color: newCustomMuscle === mg ? '#0f1117' : 'var(--text-muted)' }}>{mg}</button>
-                    ))}
-                  </div>
-                </div>
+            <label style={{ display: 'block', color: 'var(--text-muted)', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+              Muscle Group
+              {newCustomMuscle && (
+                <span style={{ marginLeft: 8, color: TEAL, fontWeight: 400 }}>
+                  {newCustomMuscle}{newCustomSecondary.length > 0 ? ` + ${newCustomSecondary.length} secondary` : ''}
+                </span>
+              )}
+            </label>
+            <input
+              value={newCustomMuscleSearch}
+              onChange={e => setNewCustomMuscleSearch(e.target.value)}
+              placeholder="Search muscle groups…"
+              style={{ width: '100%', background: 'var(--input-bg)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 10px', color: 'var(--text)', fontSize: 13, outline: 'none', boxSizing: 'border-box', marginBottom: 8 }}
+            />
+            {!newCustomMuscleSearch && (
+              <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
+                {MUSCLE_GROUP_CATEGORIES.map(cat => (
+                  <button
+                    key={cat.label}
+                    onClick={() => setNewCustomCategory(cat.label)}
+                    style={{ flex: 1, padding: '5px 0', borderRadius: 8, fontSize: 11, fontWeight: 700, border: 'none', cursor: 'pointer', background: newCustomCategory === cat.label ? TEAL : 'var(--input-bg)', color: newCustomCategory === cat.label ? '#0f1117' : 'var(--text-muted)' }}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 16 }}>
+              {(newCustomMuscleSearch
+                ? MUSCLE_GROUP_CATEGORIES.flatMap(c => c.groups).filter(g => g.toLowerCase().includes(newCustomMuscleSearch.toLowerCase()))
+                : MUSCLE_GROUP_CATEGORIES.find(c => c.label === newCustomCategory)?.groups ?? []
+              ).map(mg => {
+                const isPrimary = newCustomMuscle === mg;
+                const isSecondary = newCustomSecondary.includes(mg);
+                const color = MUSCLE_GROUP_COLORS[mg] ?? TEAL;
+                return (
+                  <button
+                    key={mg}
+                    onClick={() => {
+                      if (isPrimary) { setNewCustomMuscle(''); setNewCustomSecondary([]); }
+                      else if (!newCustomMuscle) { setNewCustomMuscle(mg); }
+                      else { setNewCustomSecondary(prev => prev.includes(mg) ? prev.filter(s => s !== mg) : [...prev, mg]); }
+                    }}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 5,
+                      padding: '4px 10px', borderRadius: 16, fontSize: 11, fontWeight: 600,
+                      border: isPrimary ? `2px solid ${color}` : isSecondary ? `1px solid ${color}` : '1px solid var(--border)',
+                      cursor: 'pointer',
+                      background: isPrimary ? `${color}30` : isSecondary ? `${color}18` : 'var(--input-bg)',
+                      color: isPrimary || isSecondary ? 'var(--text)' : 'var(--text-muted)',
+                    }}
+                  >
+                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: color, flexShrink: 0 }} />
+                    {mg}
+                  </button>
+                );
+              })}
+            </div>
+
+            <label style={{ display: 'block', color: 'var(--text-muted)', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Equipment</label>
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 16 }}>
+              {['Barbell', 'Dumbbell', 'Kettlebell', 'Cable', 'Machine', 'Bodyweight', 'Other'].map(eq => (
+                <button
+                  key={eq}
+                  onClick={() => setNewCustomEquipment(eq)}
+                  style={{ padding: '4px 10px', borderRadius: 16, fontSize: 11, fontWeight: 600, border: 'none', cursor: 'pointer', background: newCustomEquipment === eq ? TEAL : 'var(--input-bg)', color: newCustomEquipment === eq ? '#0f1117' : 'var(--text-muted)' }}
+                >
+                  {eq}
+                </button>
               ))}
             </div>
 
@@ -1698,7 +1760,7 @@ function NewPlanInner() {
 
             <div style={{ display: 'flex', gap: 10 }}>
               <button
-                onClick={() => { setShowNewCustom(false); setNewCustomName(''); setNewCustomMuscle(''); setNewCustomType('weighted'); }}
+                onClick={() => { setShowNewCustom(false); setNewCustomName(''); setNewCustomMuscle(''); setNewCustomSecondary([]); setNewCustomEquipment('Bodyweight'); setNewCustomType('weighted'); setNewCustomMuscleSearch(''); setNewCustomCategory('Upper Body'); }}
                 style={{ flex: 1, background: 'var(--card-alt)', border: '1px solid var(--border-strong)', color: 'var(--text-muted)', borderRadius: 10, padding: '10px', fontWeight: 600, fontSize: 14, cursor: 'pointer' }}
               >
                 Cancel
