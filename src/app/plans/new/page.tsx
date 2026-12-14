@@ -829,7 +829,7 @@ function NewPlanInner() {
       }
     }
 
-    if (saveToLibrary && !editId) {
+    if (saveToLibrary) {
       const libName = libraryName.trim() || planName.trim();
       await sb.from('plan_templates').insert({
         practitioner_id: practId,
@@ -1465,9 +1465,8 @@ function NewPlanInner() {
 
       </div>
 
-      {/* Save to Library bar — only on new plans, not edits */}
-      {!editId && (
-        <div style={{
+      {/* Save to Library bar */}
+      <div style={{
           position: 'sticky', bottom: 0, left: 0, right: 0,
           background: 'var(--bg)', borderTop: '1px solid var(--border)',
           padding: '14px 32px', zIndex: 50,
@@ -1494,7 +1493,7 @@ function NewPlanInner() {
                 }} />
               </div>
               <span style={{ color: saveToLibrary ? 'var(--text)' : 'var(--text-muted)', fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <ClipboardList size={14} /> Also save to my Plan Library
+                <ClipboardList size={14} /> {editId ? 'Save a copy to my Plan Library' : 'Also save to my Plan Library'}
               </span>
             </label>
 
@@ -1519,7 +1518,6 @@ function NewPlanInner() {
             )}
           </div>
         </div>
-      )}
 
       {/* Add video modal */}
       {addVideoTarget && (

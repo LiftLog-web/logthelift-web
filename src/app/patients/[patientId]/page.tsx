@@ -665,6 +665,7 @@ export default function PatientProgressPage() {
   const [editingPlan,      setEditingPlan]      = useState<{ id: string; name: string; weeks: number[]; allWeeks: number[]; exercisesRaw: any } | null>(null);
   const [editingPlanWeeks, setEditingPlanWeeks] = useState<number[]>([]);
   const [savingPlanWeeks,  setSavingPlanWeeks]  = useState(false);
+  const [deletingPlanId,   setDeletingPlanId]   = useState<string | null>(null);
 
   const [showCustomEx,     setShowCustomEx]     = useState(false);
   const [showDemos,        setShowDemos]        = useState(false);
@@ -857,6 +858,17 @@ export default function PatientProgressPage() {
       .delete()
       .eq('id', id);
     if (error) setNotes(snapshot);
+  };
+
+  const handleUnassignPlan = async (planId: string) => {
+    const snapshot = assignedPlans;
+    setAssignedPlans(p => p.filter(pl => pl.id !== planId));
+    setDeletingPlanId(null);
+    const { error } = await getSupabase()
+      .from('workout_plans')
+      .delete()
+      .eq('id', planId);
+    if (error) setAssignedPlans(snapshot);
   };
 
   const handleCreateCustomExercise = async () => {
@@ -1168,19 +1180,46 @@ export default function PatientProgressPage() {
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {assignedPlans.map(plan => (
-                <div key={plan.id} onClick={() => router.push(`/plans/new?edit=${plan.id}`)} style={{ background: 'var(--card)', border: '1px solid var(--border-subtle)', borderRadius: 14, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', cursor: 'pointer' }}>
+                <div key={plan.id} onClick={() => { if (deletingPlanId === plan.id) return; router.push(`/plans/new?edit=${plan.id}`); }} style={{ background: 'var(--card)', border: `1px solid ${deletingPlanId === plan.id ? '#EF444460' : 'var(--border-subtle)'}`, borderRadius: 14, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', cursor: deletingPlanId === plan.id ? 'default' : 'pointer' }}>
                   <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)', flex: 1, minWidth: 0 }}>{plan.name}</span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    {plan.weeks.map(w => (
-                      <span key={w} style={{ background: `${PURPLE}25`, color: PURPLE, fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999 }}>W{w}</span>
-                    ))}
-                    {plan.allWeeks.length > 1 && (
-                      <button
-                        onClick={e => { e.stopPropagation(); setEditingPlan(plan); setEditingPlanWeeks([...plan.weeks]); }}
-                        style={{ background: `${PURPLE}20`, border: `1px solid ${PURPLE}50`, color: PURPLE, borderRadius: 8, padding: '3px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
-                      >
-                        Edit Weeks
-                      </button>
+                    {deletingPlanId === plan.id ? (
+                      <>
+                        <span style={{ fontSize: 12, color: '#EF4444', fontWeight: 600 }}>Remove this plan?</span>
+                        <button
+                          onClick={e => { e.stopPropagation(); handleUnassignPlan(plan.id); }}
+                          style={{ background: '#EF444415', border: '1px solid #EF444450', color: '#EF4444', borderRadius: 8, padding: '3px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                        >
+                          Yes, Remove
+                        </button>
+                        <button
+                          onClick={e => { e.stopPropagation(); setDeletingPlanId(null); }}
+                          style={{ background: 'var(--btn-secondary-bg)', border: '1px solid var(--border)', color: 'var(--text-muted)', borderRadius: 8, padding: '3px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        {plan.weeks.map(w => (
+                          <span key={w} style={{ background: `${PURPLE}25`, color: PURPLE, fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999 }}>W{w}</span>
+                        ))}
+                        {plan.allWeeks.length > 1 && (
+                          <button
+                            onClick={e => { e.stopPropagation(); setEditingPlan(plan); setEditingPlanWeeks([...plan.weeks]); }}
+                            style={{ background: `${PURPLE}20`, border: `1px solid ${PURPLE}50`, color: PURPLE, borderRadius: 8, padding: '3px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                          >
+                            Edit Weeks
+                          </button>
+                        )}
+                        <button
+                          onClick={e => { e.stopPropagation(); setDeletingPlanId(plan.id); }}
+                          style={{ background: 'transparent', border: 'none', color: 'var(--text-dim)', borderRadius: 8, padding: '3px 6px', cursor: 'pointer', display: 'flex', alignItems: 'center', opacity: 0.6 }}
+                          title="Remove plan"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
